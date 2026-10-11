@@ -32,7 +32,7 @@ This example demonstrates how to build an intelligent travel planning agent usin
 ```mermaid
 graph LR
     A[User Request] --> B[AI Agent]
-    B --> C[Azure OpenAI (Responses API)]
+    B --> C[Azure OpenAI Responses API]
     B --> D[GetRandomDestination Tool]
     C --> E[Travel Itinerary]
     D --> E

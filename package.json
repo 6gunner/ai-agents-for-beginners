@@ -1,0 +1,22 @@
+{
+  "name": "ai-agents-for-beginners",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TypeScript runtime environment for the AI Agents for Beginners course code samples",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc",
+    "dev": "tsx"
+  },
+  "dependencies": {
+    "@openai/agents": "^0.4.0",
+    "dotenv": "^17.2.3",
+    "openai": "^6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  }
+}

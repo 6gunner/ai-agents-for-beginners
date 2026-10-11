@@ -1,4 +1,4 @@
-#!/usr/bin/dotnet run
+#!/usr/bin/env dotnet run
 
 #:package Microsoft.Extensions.AI@10.4.1
 #:package Microsoft.Agents.AI.OpenAI@1.1.0
