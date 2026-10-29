@@ -1,4 +1,4 @@
-import { Agent, setDefaultModelProvider, OpenAIProvider, tool, run, Runner } from '@openai/agents';
+import { Agent, setDefaultModelProvider, OpenAIProvider, tool, run, Runner, MemorySession } from '@openai/agents';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
 import { z } from 'zod';
@@ -78,24 +78,34 @@ const runner = new Runner({
   modelSettings: { temperature: 0.7 },
 });
 
-const result = await runner.run(agent, "Please help me plan a vacation for my family.", {
-  stream: true
+// Shared conversation session: keeps the full history across multiple runner.run calls,
+// so follow-up messages like "that destination" can reference what was said earlier.
+const session = new MemorySession();
+
+// Execute Agent: Initial vacation planning request (streaming)
+console.log(`\n🧑 User: "Please help me plan a vacation for me? About 3 days in China. You suggest a random destionation."`);
+console.log(`🤖 ${AGENT_NAME}: `);
+const result = await runner.run(agent, "Please help me plan a vacation for me? About 3 days in China. You suggest a random destionation.", {
+  stream: true,
+  session
 });
 for await (const chunk of result.toTextStream()) {
   process.stdout.write(chunk);
   await new Promise(resolve => setTimeout(resolve, 50)); // Simulate streaming delay
 }
+console.log("\n");
 
+// Execute Agent: Follow-up request with context awareness
+// The agent remembers the previous destination suggestion (via `session`) and
+// will propose an alternative — demonstrating contextual conversation in .NET-style agents.
+console.log(`🧑 User: "I don't like that destination. Plan me another vacation."`);
+console.log(`🤖 ${AGENT_NAME}: `);
 const result2 = await runner.run(agent, "I don't like that destination. Plan me another vacation.", {
-  stream: true
+  stream: true,
+  session
 });
-
-// Execute Agent: Follow-up Request with Context Awareness
-// Demonstrate contextual conversation by referencing the previous response
-// The agent remembers the previous destination suggestion and will provide an alternative
-// This showcases the power of conversation sessions and contextual understanding in .NET agents
-await foreach(var update in agent.RunStreamingAsync("I don't like that destination. Plan me another vacation.", session))
-{
-  await Task.Delay(10);
-  Console.Write(update);
+for await (const chunk of result2.toTextStream()) {
+  process.stdout.write(chunk);
+  await new Promise(resolve => setTimeout(resolve, 50)); // Simulate streaming delay
 }
+console.log("\n");

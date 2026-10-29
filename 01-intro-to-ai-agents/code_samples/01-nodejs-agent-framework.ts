@@ -85,17 +85,3 @@ for await (const chunk of result.toTextStream()) {
   process.stdout.write(chunk);
   await new Promise(resolve => setTimeout(resolve, 50)); // Simulate streaming delay
 }
-
-const result2 = await runner.run(agent, "I don't like that destination. Plan me another vacation.", {
-  stream: true
-});
-
-// Execute Agent: Follow-up Request with Context Awareness
-// Demonstrate contextual conversation by referencing the previous response
-// The agent remembers the previous destination suggestion and will provide an alternative
-// This showcases the power of conversation sessions and contextual understanding in .NET agents
-await foreach(var update in agent.RunStreamingAsync("I don't like that destination. Plan me another vacation.", session))
-{
-  await Task.Delay(10);
-  Console.Write(update);
-}
