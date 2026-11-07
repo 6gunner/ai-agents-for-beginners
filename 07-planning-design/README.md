@@ -1,7 +1,3 @@
-[![Planning Design Pattern](./images/lesson-7-thumbnail.png)](https://youtu.be/kPfJ2BrBCMY?si=9pYpPXp0sSbK91Dr)
-
-> _(Click the image above to view video of this lesson)_
-
 # Planning Design
 
 ## Introduction

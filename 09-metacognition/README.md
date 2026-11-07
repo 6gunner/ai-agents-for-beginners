@@ -1,6 +1,3 @@
-[![Multi-Agent Design](./images/lesson-9-thumbnail.png)](https://youtu.be/His9R6gw6Ec?si=3_RMb8VprNvdLRhX)
-
-> _(Click the image above to view video of this lesson)_
 # Metacognition in AI Agents
 
 ## Introduction
@@ -349,7 +346,7 @@ This involves:
            if "disliked" in feedback:
                preferences["avoid"] = feedback["disliked"]
            return preferences
-
+       
        preferences = adjust_preferences(preferences, feedback)
        ```
 
@@ -1097,7 +1094,7 @@ In this example, we'll design a code generating agent, Travel Agent, to assist u
        if "disliked" in feedback:
            preferences["avoid"] = feedback["disliked"]
        return preferences
-
+   
    feedback = {"liked": ["Louvre Museum"], "disliked": ["Eiffel Tower (too crowded)"]}
    updated_preferences = adjust_based_on_feedback(feedback, preferences)
    
@@ -1286,7 +1283,7 @@ A data analysis agent:
            "attractions": attractions
        }
        return itinerary
-
+   
    travel_agent = Travel_Agent()
    preferences = {
        "destination": "Paris",
