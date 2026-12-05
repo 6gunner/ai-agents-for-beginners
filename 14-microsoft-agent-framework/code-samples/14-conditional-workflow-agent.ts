@@ -24,14 +24,11 @@ const openapiProvider = new OpenAIProvider({
 const runner = new Runner({
   modelProvider: openapiProvider,
   model: modelId,
-  // 关闭 OpenAI tracing：这里用的是 MiniMax，没有 OPENAI_API_KEY，
-  // 不关的话每次 run 结束都会打 "No API key provided for OpenAI tracing exporter"
-  tracingDisabled: true,
 });
 console.log("provider create successfully");
 
 const checkAvailabilityTool = tool({
-  name: "check-availability",
+  name: "check_availability",
   description: "Checks if hotel rooms are available at the specified destination. Returns JSON with fields: destination (string), has_availability (bool), and message (string).",
   parameters: z.object({
     destination: z.string(),
@@ -49,7 +46,6 @@ const availabilityAgent = new Agent({
   instructions: `You are a hotel booking assistant that checks room availability. Use the hotel_booking tool to check if rooms are available at the destination. Return JSON with fields: destination (string), has_availability (bool), and message (string). The message should summarize the availability status."
 Return structured JSON matching the BookingCheckResult schema.
 `,
-  outputType: BookingCheckResultSchema,
   tools: [checkAvailabilityTool],
 });
 
@@ -88,13 +84,15 @@ async function getUserInputAndFetchRecommendations() {
     console.log(`Fetching recommendations for ${destination}...`);
     const availabilityResult = await runner.run(availabilityAgent, destination);
 
-    const check = availabilityResult.finalOutput as BookingCheckResult;
+    const toolOut = availabilityResult.newItems.find(i => i.type === "tool_call_output_item") as any;
+    const raw = toolOut?.rawItem?.output?.text;
+    const check = BookingCheckResultSchema.parse(JSON.parse(raw));  // 仍然校验，但数据来自工具
     console.log(`Availability Check Result: ${check.message}`);
     if (check.has_availability) {
-      const r = await runner.run(bookingConformAgent, `...有房的上下文...`);
-      console.log(r.finalOutput);
+      const r2 = await runner.run(bookingConformAgent, `User wanted ${destination}. Rooms ARE available. Write a booking confirmation.`);
+      console.log(r2.finalOutput);
     } else {
-      const r = await runner.run(alternativeAgent, `...没房的上下文...`);
+      const r = await runner.run(alternativeAgent, `${destination}没房间了，推荐一个类似的地方`);
       console.log(r.finalOutput);
     }
     rl.close();
