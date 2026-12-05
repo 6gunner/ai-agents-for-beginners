@@ -1,40 +1,11 @@
-import zod from "zod";
 import dotenv from "dotenv";
 import readline from "readline";
 
 import { Agent, run, OpenAIProvider, setDefaultModelProvider, Runner } from "@openai/agents";
+import { AttractionsRecommendationSchema, DiningRecommendationSchema, displayTravelRecommendations, HistoryRecommendationSchema } from "./travel-display.js";
+import z from "zod";
 dotenv.config();
 // Tourist attractions and activities recommendations.
-const AttractionsRecommendationSchema = zod.object({
-  destination: zod.string(),
-  top_attractions: zod.array(zod.string()),
-  activities: zod.array(zod.string()),
-  best_time_to_visit: zod.string(),
-  transportation_tips: zod.string(),
-});
-
-
-
-// Food and dining recommendations.
-const DiningRecommendationSchema = zod.object({
-  destination: zod.string(),
-  local_cuisine: zod.string(), // 当地特色菜
-  must_try_dishes: zod.array(zod.string()),// 必吃美食
-  recommended_restaurants: zod.array(zod.string()),
-  food_experiences: zod.array(zod.string()),
-  dining_etiquette: zod.string(), //用餐礼仪
-});
-
-
-// Historical and cultural information.
-const HistoryRecommendationSchema = zod.object({
-  destination: zod.string(),
-  historical_significance: zod.string(), // 历史意义
-  cultural_highlights: zod.array(zod.string()),
-  important_periods: zod.array(zod.string()),// 重要时期
-  cultural_experiences: zod.array(zod.string()),
-  interesting_facts: zod.array(zod.string()),
-});
 
 
 
@@ -54,6 +25,9 @@ const openapiProvider = new OpenAIProvider({
 const runner = new Runner({
   modelProvider: openapiProvider,
   model: modelId,
+  // 关闭 OpenAI tracing：这里用的是 MiniMax，没有 OPENAI_API_KEY，
+  // 不关的话每次 run 结束都会打 "No API key provided for OpenAI tracing exporter"
+  tracingDisabled: true,
 });
 console.log("provider create successfully");
 
@@ -92,10 +66,6 @@ Return structured JSON matching the HistoryRecommendation schema.
   outputType: HistoryRecommendationSchema,
 });
 
-const displayResults = (attractionsResult: any, diningResult: any, historyResult: any) => {
-};
-
-
 // Function to get user input from the command line
 // 接受用户的输入，然后并发调用三个agent，汇总结果
 async function getUserInputAndFetchRecommendations() {
@@ -113,12 +83,14 @@ async function getUserInputAndFetchRecommendations() {
       runner.run(historyAgent, destination),
     ]);
 
-    console.log("\n--- Tourist Attractions Recommendations ---");
-    // console.log(JSON.stringify(attractionsResult, null, 2));
-    // console.log(JSON.stringify(diningResult, null, 2));
-    // console.log(JSON.stringify(historyResult, null, 2));
-
-
+    displayTravelRecommendations(
+      destination,
+      attractionsResult.finalOutput,
+      diningResult.finalOutput,
+      historyResult.finalOutput,
+    );
+    rl.close();
   });
 }
 getUserInputAndFetchRecommendations();
+
