@@ -52,6 +52,40 @@ export const BookingConfirmationSchema = zod.object({
 });
 
 
+// Flight booking confirmation from the booking agent.
+export const FlightBookingResultSchema = zod.object({
+  destination: zod.string(),
+  departure_date: zod.string(),
+  return_date: zod.string(),
+  booking_reference: zod.string(),
+  passenger_name: zod.string(),
+  flight_details: zod.string(),
+  total_cost: zod.string(),
+  status: zod.string(),
+})
+
+
+// Dispute resolution result from the disputes agent.
+export const DisputeResultSchema = zod.object({
+  dispute_type: zod.string(),
+  original_booking: zod.string(),
+  refund_amount: zod.string(),
+  refund_method: zod.string(),
+  processing_time: zod.string(),
+  reference_number: zod.string(),
+  status: zod.string(),
+})
+
+// Trip confirmation result from the trip check agent.
+export const TripCheckResultSchema = zod.object({
+  trip_reference: zod.string(),
+  destination: zod.string(),
+  travel_dates: zod.string(),
+  confirmation_status: zod.string(),
+  special_notes: zod.string(),
+  contact_info: zod.string(),
+})
+
 export type AttractionsRecommendation = zod.infer<typeof AttractionsRecommendationSchema>;
 export type DiningRecommendation = zod.infer<typeof DiningRecommendationSchema>;
 export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema>;
@@ -59,3 +93,7 @@ export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema
 export type BookingCheckResult = zod.infer<typeof BookingCheckResultSchema>;
 export type AlternativeResult = zod.infer<typeof AlternativeResultSchema>;
 export type BookingConfirmation = zod.infer<typeof BookingConfirmationSchema>;
+
+export type FlightBookingResult = zod.infer<typeof FlightBookingResultSchema>;
+export type DisputeResult = zod.infer<typeof DisputeResultSchema>;
+export type TripCheckResult = zod.infer<typeof TripCheckResultSchema>;
