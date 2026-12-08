@@ -1,5 +1,13 @@
 import { AttractionsRecommendation } from "./schema.js";
 import { DiningRecommendation, HistoryRecommendation } from "./schema.js";
+import {
+  FlightBookingResultSchema,
+  FlightBookingResult,
+  DisputeResultSchema,
+  DisputeResult,
+  TripCheckResultSchema,
+  TripCheckResult,
+} from "./schema.js";
 
 
 // finalOutput 可能是对象，也可能是 JSON 字符串，这里统一转成对象
@@ -90,4 +98,89 @@ export const displayTravelRecommendations = (
   console.log("");
 };
 
+/* ============================================================
+ * handoff 工作流：按最终接手的专家解析并格式化结构化输出
+ * ============================================================ */
 
+export const SPECIALIST_LABELS: Record<string, string> = {
+  booking_agent: "🛫 BOOKING SPECIALIST",
+  disputes_agent: "💰 DISPUTES SPECIALIST",
+  trip_check_agent: "🎯 TRIP CHECK SPECIALIST",
+};
+
+const hr = (ch = "─") => console.log(ch.repeat(56));
+
+const row = (label: string, value: string) =>
+  console.log(`  ${label.padEnd(22)} ${value}`);
+
+export const displayBookingResult = (b: FlightBookingResult) => {
+  hr();
+  console.log("  ✈️  Flight Booking Confirmed");
+  hr();
+  row("Booking Reference:", b.booking_reference);
+  row("Passenger:", b.passenger_name);
+  row("Destination:", b.destination);
+  row("Departure:", b.departure_date);
+  row("Return:", b.return_date);
+  row("Total Cost:", b.total_cost);
+  row("Status:", b.status);
+  row("Flight Details:", b.flight_details);
+  hr();
+};
+
+export const displayDisputeResult = (d: DisputeResult) => {
+  hr();
+  console.log("  💰 Refund Processed");
+  hr();
+  row("Reference Number:", d.reference_number);
+  row("Dispute Type:", d.dispute_type);
+  row("Original Booking:", d.original_booking);
+  row("Refund Amount:", d.refund_amount);
+  row("Refund Method:", d.refund_method);
+  row("Processing Time:", d.processing_time);
+  row("Status:", d.status);
+  hr();
+};
+
+export const displayTripCheckResult = (t: TripCheckResult) => {
+  hr();
+  console.log("  🎯 Trip Confirmed");
+  hr();
+  row("Trip Reference:", t.trip_reference);
+  row("Destination:", t.destination);
+  row("Travel Dates:", t.travel_dates);
+  row("Confirmation:", t.confirmation_status);
+  row("Contact Info:", t.contact_info);
+  row("Special Notes:", t.special_notes);
+  hr();
+};
+
+/**
+ * 按最终接手的专家分发展示。
+ *
+ * 收 (agentName, output) 而不是整个 RunResult —— 展示层不该依赖 @openai/agents
+ * 的 run 类型，调用方手里正好有这两个值。
+ *
+ * outputType 保证 output 已经是解析好的对象，这里再过一次 schema
+ * 是为了兜住边界情况（比如模型返回了结构不完整的数据）。
+ */
+export const displayResult = (agentName: string | undefined, output: unknown) => {
+  const label = SPECIALIST_LABELS[agentName ?? ""];
+
+  if (!label) {
+    // 分诊台自己接了（比如闲聊），没有结构化输出
+    console.log("\n[Support Agent]");
+    console.log(typeof output === "string" ? output : JSON.stringify(output, null, 2));
+    return;
+  }
+
+  console.log(`\nRouted to: ${label}`);
+  try {
+    if (agentName === "booking_agent") displayBookingResult(FlightBookingResultSchema.parse(output));
+    else if (agentName === "disputes_agent") displayDisputeResult(DisputeResultSchema.parse(output));
+    else if (agentName === "trip_check_agent") displayTripCheckResult(TripCheckResultSchema.parse(output));
+  } catch (error) {
+    console.log(`  ⚠️  结构化输出解析失败: ${String(error).slice(0, 160)}`);
+    console.log("  Raw output:", JSON.stringify(output, null, 2));
+  }
+};

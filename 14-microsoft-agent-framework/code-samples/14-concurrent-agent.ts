@@ -2,7 +2,8 @@ import dotenv from "dotenv";
 import readline from "readline";
 
 import { Agent, run, OpenAIProvider, setDefaultModelProvider, Runner } from "@openai/agents";
-import { AttractionsRecommendationSchema, DiningRecommendationSchema, displayTravelRecommendations, HistoryRecommendationSchema } from "./travel-display.js";
+import { displayTravelRecommendations } from "./travel-display.js";
+import { AttractionsRecommendationSchema, DiningRecommendationSchema, HistoryRecommendationSchema } from "./schema.js";
 import z from "zod";
 dotenv.config();
 // Tourist attractions and activities recommendations.
