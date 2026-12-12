@@ -51,6 +51,18 @@ export const BookingConfirmationSchema = zod.object({
   message: zod.string(),
 });
 
+// human-in-the-loop：无房时向用户提问的载荷
+export const ConfirmationQuestionSchema = zod.object({
+  question: zod.string(),    // 要问用户的那句话
+  destination: zod.string(), // 没房的城市，给上下文
+});
+
+// human-in-the-loop：用户拒绝看替代方案后的收尾消息
+export const CancellationMessageSchema = zod.object({
+  status: zod.string(),      // 'cancelled'
+  message: zod.string(),
+});
+
 
 // Flight booking confirmation from the booking agent.
 export const FlightBookingResultSchema = zod.object({
@@ -93,6 +105,8 @@ export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema
 export type BookingCheckResult = zod.infer<typeof BookingCheckResultSchema>;
 export type AlternativeResult = zod.infer<typeof AlternativeResultSchema>;
 export type BookingConfirmation = zod.infer<typeof BookingConfirmationSchema>;
+export type ConfirmationQuestion = zod.infer<typeof ConfirmationQuestionSchema>;
+export type CancellationMessage = zod.infer<typeof CancellationMessageSchema>;
 
 export type FlightBookingResult = zod.infer<typeof FlightBookingResultSchema>;
 export type DisputeResult = zod.infer<typeof DisputeResultSchema>;

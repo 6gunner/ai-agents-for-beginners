@@ -7,6 +7,12 @@ import {
   DisputeResult,
   TripCheckResultSchema,
   TripCheckResult,
+  // human-in-the-loop
+  BookingCheckResult,
+  ConfirmationQuestion,
+  AlternativeResult,
+  BookingConfirmation,
+  CancellationMessage,
 } from "./schema.js";
 
 
@@ -183,4 +189,76 @@ export const displayResult = (agentName: string | undefined, output: unknown) =>
     console.log(`  ⚠️  结构化输出解析失败: ${String(error).slice(0, 160)}`);
     console.log("  Raw output:", JSON.stringify(output, null, 2));
   }
+};
+
+/* ============================================================
+ * human-in-the-loop 工作流：待审批项 + 各环节结果的展示
+ * 只管怎么打印，不管什么时候打印 —— 顺序由核心流程决定
+ * ============================================================ */
+
+/** 展示一个待人工批准的工具调用。item 是 RunToolApprovalItem。 */
+export const displayPendingApproval = (item: {
+  name?: string | undefined;
+  arguments?: string | undefined;
+}) => {
+  hr();
+  console.log("  ⏸️  等待人工批准");
+  hr();
+  row("Tool:", item.name ?? "(unknown)");
+  row("Arguments:", item.arguments ?? "(none)");
+  hr();
+};
+
+/** 房态检查结果 —— 这一步之后才决定要不要打扰人。 */
+export const displayAvailabilityCheck = (check: BookingCheckResult) => {
+  hr();
+  console.log(check.has_availability ? "  ✅ 有房" : "  ❌ 无房");
+  hr();
+  row("Destination:", check.destination);
+  row("Detail:", check.message);
+  hr();
+};
+
+/** 无房时抛给用户的问题。 */
+export const displayConfirmationQuestion = (q: ConfirmationQuestion) => {
+  hr();
+  console.log("  ❓ 需要你决定");
+  hr();
+  row("Destination:", q.destination);
+  console.log(`  ${q.question}`);
+  hr();
+};
+
+/** 用户同意后，alternative_agent 的替代方案。 */
+export const displayAlternativeResult = (a: AlternativeResult) => {
+  hr();
+  console.log("  🏨 替代目的地");
+  hr();
+  row("Suggestion:", a.alternative_destination);
+  row("Reason:", a.reason);
+  hr();
+};
+
+/**
+ * 有房时 booking_agent 的促单结果。
+ * 起名带 Hotel 前缀，避免和上面 handoff 用的 displayBookingResult(航班) 撞车。
+ */
+export const displayHotelBookingResult = (b: BookingConfirmation) => {
+  hr();
+  console.log("  🏨 可以预订");
+  hr();
+  row("Destination:", b.destination);
+  row("Action:", b.action);
+  row("Message:", b.message);
+  hr();
+};
+
+/** 用户拒绝后，cancellation_agent 的收尾消息。 */
+export const displayCancellationResult = (c: CancellationMessage) => {
+  hr();
+  console.log("  🚫 已取消");
+  hr();
+  row("Status:", c.status);
+  row("Message:", c.message);
+  hr();
 };
