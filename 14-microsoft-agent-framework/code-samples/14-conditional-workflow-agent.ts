@@ -4,7 +4,7 @@ import readline from "readline";
 import { Agent, run, OpenAIProvider, setDefaultModelProvider, Runner, tool } from "@openai/agents";
 
 import z from "zod";
-import { AlternativeResultSchema, BookingCheckResult, BookingCheckResultSchema, BookingConfirmationSchema } from "./schema.js";
+import { AlternativeResultSchema, AvailabilityCheckResult, AvailabilityCheckResultSchema, BookingConfirmationSchema } from "./schema.js";
 dotenv.config();
 // Tourist attractions and activities recommendations.
 
@@ -86,7 +86,7 @@ async function getUserInputAndFetchRecommendations() {
 
     const toolOut = availabilityResult.newItems.find(i => i.type === "tool_call_output_item") as any;
     const raw = toolOut?.rawItem?.output?.text;
-    const check = BookingCheckResultSchema.parse(JSON.parse(raw));  // 仍然校验，但数据来自工具
+    const check = AvailabilityCheckResultSchema.parse(JSON.parse(raw));  // 仍然校验，但数据来自工具
     console.log(`Availability Check Result: ${check.message}`);
     if (check.has_availability) {
       const r2 = await runner.run(bookingConformAgent, `User wanted ${destination}. Rooms ARE available. Write a booking confirmation.`);

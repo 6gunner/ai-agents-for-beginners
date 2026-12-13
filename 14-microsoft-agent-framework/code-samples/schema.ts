@@ -33,8 +33,7 @@ export const HistoryRecommendationSchema = zod.object({
 });
 
 
-// workflow的例子
-export const BookingCheckResultSchema = zod.object({
+export const AvailabilityCheckResultSchema = zod.object({
   destination: zod.string(),
   has_availability: zod.boolean(),
   message: zod.string(),
@@ -109,7 +108,7 @@ export type AttractionsRecommendation = zod.infer<typeof AttractionsRecommendati
 export type DiningRecommendation = zod.infer<typeof DiningRecommendationSchema>;
 export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema>;
 
-export type BookingCheckResult = zod.infer<typeof BookingCheckResultSchema>;
+export type AvailabilityCheckResult = zod.infer<typeof AvailabilityCheckResultSchema>;
 export type AlternativeResult = zod.infer<typeof AlternativeResultSchema>;
 export type BookingConfirmation = zod.infer<typeof BookingConfirmationSchema>;
 export type ConfirmationQuestion = zod.infer<typeof ConfirmationQuestionSchema>;

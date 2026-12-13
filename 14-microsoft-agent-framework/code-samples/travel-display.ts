@@ -8,7 +8,7 @@ import {
   TripCheckResultSchema,
   TripCheckResult,
   // human-in-the-loop
-  BookingCheckResult,
+  AvailabilityCheckResult,
   ConfirmationQuestion,
   AlternativeResult,
   BookingConfirmation,
@@ -210,7 +210,7 @@ export const displayPendingApproval = (item: {
 };
 
 /** 房态检查结果 —— 这一步之后才决定要不要打扰人。 */
-export const displayAvailabilityCheck = (check: BookingCheckResult) => {
+export const displayAvailabilityCheck = (check: AvailabilityCheckResult) => {
   hr();
   console.log(check.has_availability ? "  ✅ 有房" : "  ❌ 无房");
   hr();

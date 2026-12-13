@@ -15,13 +15,14 @@ import readline from "readline";
 import { displayAlternativeResult, displayAvailabilityCheck, displayCancellationResult, displayConfirmationQuestion, displayPendingApproval } from "./travel-display.js";
 
 import {
-  BookingCheckResultSchema,
+  AvailabilityCheckResultSchema,
   ConfirmationQuestionSchema,
   AlternativeResultSchema,
   BookingConfirmationSchema,
   CancellationMessageSchema,
   UserIntentSchema,
   UserIntent,
+  AvailabilityCheckResult,
 } from "./schema.js";
 
 dotenv.config();
@@ -117,7 +118,7 @@ export const bookHotelTool = tool({
  * 房态检查。带工具，所以**不能**加 outputType（会压制工具调用），
  * 结构化结果得从工具输出里取，见下方 toolOutputJson。
  */
-export const availabilityAgent = new Agent({
+export const availabilityAgent = new Agent<AvailabilityCheckResult>({
   name: "availability_agent",
   instructions:
     "You are a hotel booking assistant that checks room availability. " +
@@ -195,21 +196,22 @@ export const intentAgent = new Agent({
  * 取值那几行带 `as any`，是踩过坑的地方，所以抽出来。
  */
 export function toolOutputJson(result: { newItems: readonly unknown[] }): unknown {
-  const item = result.newItems.find(
+  // output 可能是 string、{ type:'text', text }、或结构化数组，取最后一条即可
+  const outputs = result.newItems.filter(
     (i) => (i as { type?: string }).type === "tool_call_output_item",
-  ) as { rawItem?: { output?: { text?: string } } } | undefined;
-
-  const raw = item?.rawItem?.output?.text;
-  if (typeof raw !== "string") {
+  ) as Array<{ rawItem?: { output?: unknown } }>;
+  const raw = outputs.at(-1)?.rawItem?.output;
+  const text = Array.isArray(raw) ? raw.map((s) => (s as { text?: string }).text).join("") : typeof raw === "string" ? raw : (raw as { text?: string } | undefined)?.text;
+  if (typeof text !== "string") {
     throw new Error("run 结果里没有工具输出 —— 工具没被调用，或 agent 被 outputType 压制了工具调用");
   }
-  return JSON.parse(raw);
+  return JSON.parse(text);
 }
 
 /** 用 availability_agent 的标准姿势跑一次房态检查，返回已校验的结果。 */
 export async function checkAvailability(destination: string) {
   const result = await runner.run(availabilityAgent, destination);
-  return BookingCheckResultSchema.parse(toolOutputJson(result));
+  return AvailabilityCheckResultSchema.parse(toolOutputJson(result));
 }
 
 /**
@@ -412,7 +414,7 @@ const handleTurn = async (input: string, session: MemorySession, ask: (question:
 
 // 审批型
 const handleTurnWithApproval = async (input: string, session: MemorySession, ask: (question: string) => Promise<string>) => {
-  const result = await runner.run(availabilityAgent, input, { session });
+  let result = await runner.run(availabilityAgent, input, { session });
   while (result.interruptions?.length) {
     for (const item of result.interruptions) {
       // item: RunToolApprovalItem
@@ -426,7 +428,12 @@ const handleTurnWithApproval = async (input: string, session: MemorySession, ask
         result.state.reject(item, { alwaysReject: false });
       }
     }
+    // ← 关键：传 result.state 从断点恢复，传 input 会重新开始一轮
+    result = await runner.run(availabilityAgent, result.state, { session });
   }
+  // availabilityAgent 无 outputType，结构化结果只在工具输出里
+  const checkResult = AvailabilityCheckResultSchema.parse(toolOutputJson(result));
+  displayAvailabilityCheck(checkResult);
 }
 
 

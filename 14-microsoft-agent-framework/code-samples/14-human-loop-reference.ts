@@ -22,7 +22,7 @@ import { Agent, MemorySession, OpenAIProvider, Runner, tool } from "@openai/agen
 import z from "zod";
 
 import {
-  BookingCheckResultSchema,
+  AvailabilityCheckResultSchema,
   ConfirmationQuestionSchema,
   AlternativeResultSchema,
   BookingConfirmationSchema,
@@ -240,7 +240,7 @@ function requireOutput<T>(result: { finalOutput?: T | undefined }, label: string
 /** 跑一次房态检查。session 透传下去，这一轮才有上下文。 */
 export async function checkAvailability(destination: string, session: MemorySession) {
   const result = await runner.run(availabilityAgent, destination, { session });
-  return BookingCheckResultSchema.parse(toolOutputJson(result));
+  return AvailabilityCheckResultSchema.parse(toolOutputJson(result));
 }
 
 /* ============================================================
