@@ -98,6 +98,13 @@ export const TripCheckResultSchema = zod.object({
   contact_info: zod.string(),
 })
 
+// 用户意图的schema，human-in-the-loop的核心
+export const UserIntentSchema = zod.object({
+  decision: zod.enum(["approve", "reject", "clarify"]),
+  reason: zod.string(),   // 判定依据，打日志方便查模型抽风
+});
+export type UserIntent = zod.infer<typeof UserIntentSchema>;
+
 export type AttractionsRecommendation = zod.infer<typeof AttractionsRecommendationSchema>;
 export type DiningRecommendation = zod.infer<typeof DiningRecommendationSchema>;
 export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema>;

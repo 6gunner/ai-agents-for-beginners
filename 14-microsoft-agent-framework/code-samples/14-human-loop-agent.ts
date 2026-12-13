@@ -9,8 +9,10 @@
  */
 import dotenv from "dotenv";
 
-import { Agent, MemorySession, OpenAIProvider, Runner, tool } from "@openai/agents";
+import { Agent, MemorySession, OpenAIProvider, Runner, setTracingDisabled, tool } from "@openai/agents";
 import z from "zod";
+import readline from "readline";
+import { displayAlternativeResult, displayAvailabilityCheck, displayCancellationResult, displayConfirmationQuestion, displayPendingApproval } from "./travel-display.js";
 
 import {
   BookingCheckResultSchema,
@@ -18,9 +20,16 @@ import {
   AlternativeResultSchema,
   BookingConfirmationSchema,
   CancellationMessageSchema,
+  UserIntentSchema,
+  UserIntent,
 } from "./schema.js";
 
 dotenv.config();
+
+// @openai/agents 在导入时自动注册全局 OpenAITracingExporter（读 OPENAI_API_KEY）。
+// MiniMax 没有这个 key，exporter 每导出一次 span 就打一条警告。
+// Runner 的 tracingDisabled 只拦 runner 自己的 span，拦不住全部，所以这里用全局开关。
+setTracingDisabled(true);
 
 /* ============================================================
  * provider
@@ -50,7 +59,7 @@ export const runner = new Runner({
  * 工具
  * ============================================================ */
 
-/** 房态查询。纯只读，不需要人批准。 */
+/** 房态查询 */
 export const checkAvailabilityTool = tool({
   name: "check_availability",
   description:
@@ -68,6 +77,7 @@ export const checkAvailabilityTool = tool({
       message: hasRooms ? "Rooms are available." : "No rooms available.",
     });
   },
+  needsApproval: async () => true,
 });
 
 /**
@@ -128,6 +138,8 @@ export const confirmationAgent = new Agent({
   outputType: ConfirmationQuestionSchema,
 });
 
+
+
 /** 用户同意后，推荐替代城市。 */
 export const alternativeAgent = new Agent({
   name: "alternative_agent",
@@ -158,6 +170,20 @@ export const cancellationAgent = new Agent({
   outputType: CancellationMessageSchema,
 });
 
+/** 用户意图分类 */
+export const intentAgent = new Agent({
+  name: "intent_agent",
+  instructions:
+    "Classify the user's reply to a yes/no question in a booking assistant. " +
+    "'approve' — agrees or wants to proceed (incl. 'I guess so', 'sounds good', '行', '可以'); " +
+    "'reject'  — declines or wants to stop (incl. '算了', 'nah', 'not really'); " +
+    "'clarify' — not a decision at all (a new question, topic change, gibberish). " +
+    "When in doubt between approve and reject, choose 'clarify'. " +
+    "In reason, quote the words that drove your decision.",
+  outputType: UserIntentSchema,
+});
+
+
 /* ============================================================
  * 小工具
  * ============================================================ */
@@ -185,6 +211,81 @@ export async function checkAvailability(destination: string) {
   const result = await runner.run(availabilityAgent, destination);
   return BookingCheckResultSchema.parse(toolOutputJson(result));
 }
+
+/**
+ * readline 的 question() 是单槽 API —— 同一个 Interface 上同时挂两个 question，
+ * 两个回调会吃同一行输入，之后的输入全被丢弃。所以必须串行：每次只挂一个，
+ * 等它回调完再挂下一个。包成 Promise 就能用 await 表达这个串行关系。
+ *
+ * 另外 stdin 走到 EOF 时 readline 自动 close，之后 question() 抛 ERR_USE_AFTER_CLOSE。
+ * 所以挂 question 前先查 closed，并监听 close 兜底 resolve，别让 promise 悬着。
+ */
+function makeAsker(rl: readline.Interface, isClosed: () => boolean) {
+  return (prompt: string): Promise<string> =>
+    new Promise((resolveAnswer) => {
+      if (isClosed()) return resolveAnswer("");
+      const onClose = () => resolveAnswer("");
+      rl.once("close", onClose);
+      rl.question(prompt, (answer) => {
+        rl.off("close", onClose);
+        resolveAnswer(answer);
+      });
+    });
+}
+
+
+const QUICK_YES = /^(y|yes|yeah|yep|sure|ok|okay|行|好|可以|没问题|是的)\b/i;
+const QUICK_NO = /^(n|no|nope|nah|cancel|算了|不|不用|不要|否)\b/i;
+
+export function quickDecision(raw: string): boolean | null {
+  const t = raw.trim();
+  if (QUICK_YES.test(t)) return true;
+  if (QUICK_NO.test(t)) return false;
+  return null;
+}
+
+/**
+ * 取 finalOutput 并判空，返回收窄后的值。
+ * 抽成函数既去掉 `!`，也避开"if 判空后还要不要断言"的纠结。
+ */
+function requireOutput<T>(result: { finalOutput?: T | undefined }, label: string): T {
+  if (result.finalOutput === undefined) {
+    throw new Error(`${label} 没有返回 finalOutput`);
+  }
+  return result.finalOutput;
+}
+
+async function classifyIntent(reply: string, question: string): Promise<UserIntent> {
+  // 用独立 session：分类器的分析文本别混进 booking agent 的对话历史
+  const newSession = new MemorySession({ sessionId: `intent-${Date.now()}` });
+  const r = await runner.run(intentAgent, `Question asked to the user: ${question}\nUser's reply: ${reply}`, { session: newSession });
+
+  return requireOutput(r, "intent_agent");
+}
+
+export async function askYesNoSmart(
+  prompt: string,
+  ask: (p: string) => Promise<string>,
+  session: MemorySession,
+): Promise<boolean> {
+  for (; ;) {
+    const raw = (await ask(prompt)).trim();
+    if (!raw) return false;
+
+    const quick = quickDecision(raw);
+    if (quick !== null) return quick;          // 快路径：0ms、免费、确定
+
+    // 只有走到这才付一次 LLM 调用
+    const intent = await classifyIntent(raw, prompt);
+    console.log(`  [intent] ${intent.decision} — ${intent.reason}`);
+
+    if (intent.decision === "approve") return true;
+    if (intent.decision === "reject") return false;
+    console.log("  这句我没听成一个决定，再说一次？");   // clarify → 重问
+  }
+}
+
+
 
 /* ============================================================
  * TODO(你来写)：核心流程
@@ -251,59 +352,84 @@ export async function checkAvailability(destination: string) {
  */
 
 // 我的实现
-// main，readline
-import readline from "readline";
-import { displayAvailabilityCheck, displayConfirmationQuestion } from "./travel-display.js";
-function getUserInputAndFetchRecommendations() {
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
 
+
+async function main() {
+  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
   const session = new MemorySession({ sessionId: `conv-${Date.now()}` });
 
-  // stdin 走到 EOF 时 readline 会自动 close，之后再调 question 就抛
-  // ERR_USE_AFTER_CLOSE。用 closed 标志挡住递归的下一次 ask()。
   let closed = false;
   rl.on("close", () => {
     closed = true;
     console.log("\nBye.");
   });
 
-  const ask = () => {
-    if (closed) return;
-    rl.question("You: ", async (input) => {
-      if (closed) return;
-      const trimmed = input.trim();
-      if (!trimmed) return ask();
-      if (/^(exit|quit|q)$/i.test(trimmed)) {
-        rl.close();
-        return;
-      }
-      const result = await handleTurn(trimmed, session, rl);
-      ask();
-    });
-  };
-  ask();
+  const ask = makeAsker(rl, () => closed);
 
+  for (; ;) {
+    const line = (await ask("You: ")).trim();
+    // closed 要先于空行判断：EOF 时 ask 返回 ""，先判 !line 会空转死循环
+    if (closed) return;
+    if (!line) continue;
+    if (/^(exit|quit|q)$/i.test(line)) {
+      rl.close();
+      return;
+    }
+    await handleTurnWithApproval(line, session, ask);
+  }
 }
 
 // 问答型
-const handleTurn = async (input: string, session: MemorySession, rl: readline.Interface) => {
+const handleTurn = async (input: string, session: MemorySession, ask: (question: string) => Promise<string>) => {
   const result = await checkAvailability(input);
   displayAvailabilityCheck(result);
   if (result.has_availability) {
     // todo check
   } else {
-    // todo 问用户要不要别的
-    const result = await runner.run(confirmationAgent, "");
-    displayConfirmationQuestion(result);
+    // 问用户要不要别的目的地
+    const confirmResult = await runner.run(confirmationAgent, input, { session });
+    if (!confirmResult.finalOutput) {
+      console.error("confirmationAgent 没有返回 finalOutput");
+      return;
+    }
+    displayConfirmationQuestion(confirmResult.finalOutput!); // 为什么 ts 类型没推断出来？
 
+    const answer = await askYesNoSmart(`AI: ${confirmResult.finalOutput!.question}`, ask, session);
+    if (answer) {
+      // alternativeAgent
+      const alternativeResult = await runner.run(alternativeAgent, input, { session });
+      displayAlternativeResult(alternativeResult.finalOutput!);
+    } else {
+      const cancelResult = await runner.run(cancellationAgent, input, { session });
+      displayCancellationResult(cancelResult.finalOutput!);
+    }
   }
-
 }
 
 
 
 
+
 // 审批型
+const handleTurnWithApproval = async (input: string, session: MemorySession, ask: (question: string) => Promise<string>) => {
+  const result = await runner.run(availabilityAgent, input, { session });
+  while (result.interruptions?.length) {
+    for (const item of result.interruptions) {
+      // item: RunToolApprovalItem
+      displayPendingApproval({
+        name: item.name,
+        arguments: item.arguments,
+      });
+      if (await askYesNoSmart("批准?", ask, session)) {
+        result.state.approve(item, { alwaysApprove: true });
+      } else {
+        result.state.reject(item, { alwaysReject: false });
+      }
+    }
+  }
+}
 
 
-getUserInputAndFetchRecommendations()
+
+
+main();
