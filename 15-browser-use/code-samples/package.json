@@ -1,0 +1,21 @@
+{
+  "name": "15-browser-use-ts",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Lesson 15 - Browser Use Agent (TypeScript port)",
+  "scripts": {
+    "start": "tsx src/main.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "openai": "^4.0.0",
+    "playwright": "^1.66.0",
+    "zod": "^3.24.0",
+    "zod-to-json-schema": "^3.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -39,6 +39,15 @@ export const AvailabilityCheckResultSchema = zod.object({
   message: zod.string(),
 });
 
+// Middleware: 房态查询结果 + priority_override 标记
+// 单独一个 schema，不动 AvailabilityCheckResultSchema（human-loop 文件在用）
+export const BookingCheckResultSchema = zod.object({
+  destination: zod.string(),
+  has_availability: zod.boolean(),
+  message: zod.string(),
+  priority_override: zod.boolean(),
+});
+
 export const AlternativeResultSchema = zod.object({
   alternative_destination: zod.string(),
   reason: zod.string(),
@@ -97,6 +106,30 @@ export const TripCheckResultSchema = zod.object({
   contact_info: zod.string(),
 })
 
+// Sequential: front desk agent 的单一景点推荐
+export const AttractionRecommendationSchema = zod.object({
+  city: zod.string(),
+  attraction_name: zod.string(),
+  description: zod.string(),
+  category: zod.string(),             // "museum", "landmark", "park"...
+  recommended_duration: zod.string(), // "2-3 hours", "half day"
+  why_recommended: zod.string(),
+  best_time_to_visit: zod.string(),
+});
+
+// Sequential: concierge agent 的专家审核和打分
+export const AttractionReviewSchema = zod.object({
+  attraction_name: zod.string(),
+  city: zod.string(),
+  popularity_score: zod.number().int().min(1).max(10),
+  popularity_reasoning: zod.string(),
+  visitor_rating: zod.number().min(1.0).max(5.0),
+  pros: zod.array(zod.string()),
+  cons: zod.array(zod.string()),
+  concierge_recommendation: zod.string(),
+  alternative_suggestions: zod.array(zod.string()),
+});
+
 // 用户意图的schema，human-in-the-loop的核心
 export const UserIntentSchema = zod.object({
   decision: zod.enum(["approve", "reject", "clarify"]),
@@ -104,11 +137,14 @@ export const UserIntentSchema = zod.object({
 });
 export type UserIntent = zod.infer<typeof UserIntentSchema>;
 
+export type AttractionRecommendation = zod.infer<typeof AttractionRecommendationSchema>;
+export type AttractionReview = zod.infer<typeof AttractionReviewSchema>;
 export type AttractionsRecommendation = zod.infer<typeof AttractionsRecommendationSchema>;
 export type DiningRecommendation = zod.infer<typeof DiningRecommendationSchema>;
 export type HistoryRecommendation = zod.infer<typeof HistoryRecommendationSchema>;
 
 export type AvailabilityCheckResult = zod.infer<typeof AvailabilityCheckResultSchema>;
+export type BookingCheckResult = zod.infer<typeof BookingCheckResultSchema>;
 export type AlternativeResult = zod.infer<typeof AlternativeResultSchema>;
 export type BookingConfirmation = zod.infer<typeof BookingConfirmationSchema>;
 export type ConfirmationQuestion = zod.infer<typeof ConfirmationQuestionSchema>;
